@@ -348,6 +348,7 @@ async function mutate(action, table, rec) {
     else if (action === 'update') await client.update(table, rec);
     else await client.delete(table, rec.id);
     toast(action === 'delete' ? '削除しました' : '保存しました');
+    window.webkit?.messageHandlers?.onaka?.postMessage('saved'); /* iOSアプリ版：ウィジェット更新 */
   } catch (e) {
     console.error(e);
     state.poops = snap.poops; state.doses = snap.doses; state.month = snap.month; state.selDay = snap.selDay;
