@@ -69,16 +69,17 @@ function toast(msg) {
 /* ---------- モビコール状態 ---------- */
 function movicolStatus(c) {
   const ds = state.doses.filter((d) => d.child_id === c.id).sort((a, b) => new Date(b.at) - new Date(a.at));
-  if (!ds.length) return { level: 'none', title: 'まだモビコールの記録がありません', sub: '' };
+  if (!ds.length) return { level: 'none', title: 'まだ記録なし', sub: '' };
   const last = new Date(ds[0].at);
   const interval = Number(c.interval_days) || 3;
   const due = addDays(last, interval);
   const left = diffDays(due, now());
-  const sub = `最後 ${md(last)}(${WD[last.getDay()]}) ${fmtG(ds[0].grams)}g`;
-  if (left >= 2) return { level: 'ok', title: `次は${md(due)}(${WD[due.getDay()]})`, sub };
-  if (left === 1) return { level: 'tomorrow', title: '明日はモビコールの日', sub };
-  if (left === 0) return { level: 'today', title: '今日はモビコールの日', sub };
-  return { level: 'overdue', title: `${-left}日遅れています`, sub: `予定は${md(due)}(${WD[due.getDay()]}) ／ ${sub}` };
+  const sub = `最後 ${md(last)}・${fmtG(ds[0].grams)}g`;
+  const dueS = `${md(due)}(${WD[due.getDay()]})`;
+  if (left >= 2) return { level: 'ok', title: dueS, sub };
+  if (left === 1) return { level: 'tomorrow', title: '明日の予定', sub };
+  if (left === 0) return { level: 'today', title: '今日飲ませる日', sub };
+  return { level: 'overdue', title: `${-left}日遅れ`, sub: `予定は${dueS}` };
 }
 
 /* ---------- 描画 ---------- */
@@ -100,11 +101,23 @@ function renderTabs() {
     .join('');
 }
 
+function poopSince(c) {
+  const ps = state.poops.filter((p) => p.child_id === c.id).sort((a, b) => new Date(b.at) - new Date(a.at));
+  if (!ps.length) return { level: 'none', title: 'まだ記録なし', sub: '' };
+  const last = new Date(ps[0].at);
+  const n = diffDays(now(), last);
+  const title = n <= 0 ? '今日' : n === 1 ? '昨日' : `${n}日前`;
+  return { level: n >= 3 ? 'warn' : 'ok', title, sub: `${md(last)} ${hhmm(last)}` };
+}
+
 function renderBanner(c) {
   const w = $('#banner-wrap');
-  if (!truthy(c.movicol)) { w.innerHTML = ''; return; }
+  const p = poopSince(c);
+  const poopCard = `<div class="mini poop ${p.level}"><span class="b-ic">${poopIcon(22)}</span><div class="tx"><div class="l">最後のうんち</div><div class="t">${esc(p.title)}</div>${p.sub ? `<div class="s">${esc(p.sub)}</div>` : ''}</div></div>`;
+  if (!truthy(c.movicol)) { w.innerHTML = `<div class="minis one">${poopCard}</div>`; return; }
   const s = movicolStatus(c);
-  w.innerHTML = `<div class="banner ${s.level}" data-level="${s.level}"><span class="b-ic">${s.level === 'overdue' ? alertIcon(26) : doseIcon(26)}</span><div><div class="t">${esc(s.title)}</div>${s.sub ? `<div class="s">${esc(s.sub)}</div>` : ''}</div></div>`;
+  const doseCard = `<div class="mini banner ${s.level}" data-level="${s.level}"><span class="b-ic">${s.level === 'overdue' ? alertIcon(22) : doseIcon(22)}</span><div class="tx"><div class="l">${s.level === 'ok' ? '次のモビコール' : 'モビコール'}</div><div class="t">${esc(s.short || s.title)}</div>${s.sub ? `<div class="s">${esc(s.sub)}</div>` : ''}</div></div>`;
+  w.innerHTML = `<div class="minis">${poopCard}${doseCard}</div>`;
 }
 
 function calendarHtml() {
@@ -122,11 +135,11 @@ function calendarHtml() {
     if (i >= 35 && d.getMonth() !== m.getMonth()) break;
     const k = dayKey(d);
     const ps = (poopBy[k] || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
-    let dots = ps.slice(0, 6).map((p) => poopMark(truthy(p.toilet))).join('');
-    if (ps.length > 6) dots += `<span class="more">+${ps.length - 6}</span>`;
+    let dots = ps.slice(0, 3).map((p) => poopMark(truthy(p.toilet))).join('');
+    if (ps.length > 3) dots += `<span class="more">+${ps.length - 3}</span>`;
     const dose = showDose && doseBy[k] ? `<span class="mv" role="img" aria-label="モビコール">${doseIcon(13)}</span>` : '';
     cells += `<button class="cell ${d.getMonth() !== m.getMonth() ? 'out' : ''} ${k === todayK ? 'today' : ''} ${k === state.selDay ? 'sel' : ''}" data-day="${k}" data-count="${ps.length}">
-      <span class="d">${d.getDate()}</span><span class="dots">${dots}</span>${dose}</button>`;
+      <span class="d">${d.getDate()}</span><span class="dots">${dots}${dose}</span></button>`;
   }
   const legend = `<div class="legend"><span>${poopMark(true)}トイレでできた</span><span>${poopMark(false)}それ以外</span>${showDose ? `<span><span class="mv">${doseIcon(13)}</span>モビコール</span>` : ''}</div>`;
   return `<div class="cal-card"><div class="cal-head"><button data-nav="-1" aria-label="前の月">‹</button><div class="ttl">${m.getFullYear()}年${m.getMonth() + 1}月</div><button data-nav="1" aria-label="次の月">›</button></div>
@@ -143,10 +156,10 @@ function dayListHtml(poopBy, doseBy) {
   const rows = items.map((it) => {
     if (it.kind === 'poop') {
       const p = it.r;
-      return `<button class="rec poop" data-edit="poops" data-id="${esc(p.id)}"><span class="r-ic">${poopIcon(28)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">うんち</span><span class="detail">${HARDNESS[p.hardness - 1] || ''}・${AMOUNT[p.amount - 1] || ''}${p.by ? '・' + esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span>${truthy(p.toilet) ? `<span class="badge">${toiletIcon(16)}トイレ</span>` : ''}</button>`;
+      return `<button class="rec poop" data-edit="poops" data-id="${esc(p.id)}"><span class="r-ic">${poopIcon(24)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">うんち</span><span class="detail">${HARDNESS[p.hardness - 1] || ''}・${AMOUNT[p.amount - 1] || ''}${p.by ? '・' + esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span>${truthy(p.toilet) ? `<span class="badge" role="img" aria-label="トイレでできた">${toiletIcon(18)}</span>` : ''}</button>`;
     }
     const p = it.r;
-    return `<button class="rec dose" data-edit="doses" data-id="${esc(p.id)}"><span class="r-ic">${doseIcon(28)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">モビコール</span><span class="detail">${p.by ? esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span><span class="badge mv">${fmtG(p.grams)}g</span></button>`;
+    return `<button class="rec dose" data-edit="doses" data-id="${esc(p.id)}"><span class="r-ic">${doseIcon(24)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">モビコール</span><span class="detail">${p.by ? esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span><span class="badge mv">${fmtG(p.grams)}g</span></button>`;
   }).join('');
   return `<div class="day-title">${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})の記録</div>${rows || `<div class="empty">${toiletIcon(22)}この日の記録はありません</div>`}`;
 }
