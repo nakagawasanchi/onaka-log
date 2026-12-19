@@ -215,6 +215,21 @@ function barChart(periods, getVal, getSub, color, unit, subColor) {
   return s + '</svg>';
 }
 
+/* 直近14日のうんちの平均間隔（日）。うんちのあった日どうしの間隔を平均。
+   期間の前の最後のうんちの日も起点に含める。間隔が取れなければ null */
+function poopGapAvg() {
+  const today = keyToDate(dayKey(now()));
+  const from = addDays(today, -13);
+  const days = [...new Set(myPoops().map((p) => dayKey(new Date(p.at))))].map(keyToDate).sort((a, b) => a - b);
+  const inWin = days.filter((d) => d >= from && d <= today);
+  const before = days.filter((d) => d < from).pop();
+  const seq = before ? [before, ...inWin] : inWin;
+  if (seq.length < 2) return null;
+  let sum = 0;
+  for (let i = 1; i < seq.length; i++) sum += diffDays(seq[i], seq[i - 1]);
+  return sum / (seq.length - 1);
+}
+
 function reportHtml() {
   const periods = reportData();
   const cur = periods[5];
@@ -223,6 +238,8 @@ function reportHtml() {
   let html = `<div class="card"><h3>直近14日</h3><div class="stats" id="stats">
     <div class="stat"><div class="v" data-k="poops">${cur.poops}<small>回</small></div><div class="l">うんち</div></div>
     <div class="stat"><div class="v" data-k="toilet">${cur.toilet}<small>回</small></div><div class="l">トイレでできた</div></div>`;
+  const gap = poopGapAvg();
+  html += `<div class="stat wide"><div class="v" data-k="gap">${gap === null ? '—' : `<small>平均</small>${gap.toFixed(1)}<small>日おき</small>`}</div><div class="l">うんちの間隔（うんちのあった日どうし）</div></div>`;
   if (hasDose) html += `<div class="stat dose"><div class="v" data-k="grams">${fmtG(cur.grams)}<small>g</small></div><div class="l">モビコール総量</div></div>
     <div class="stat dose"><div class="v" data-k="doses">${cur.doses}<small>回</small></div><div class="l">モビコール回数</div></div>`;
   html += `</div></div>`;
