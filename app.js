@@ -67,19 +67,30 @@ function toast(msg) {
 }
 
 /* ---------- モビコール状態 ---------- */
+/* 時間帯：朝 4:00-10:59／昼 11:00-15:59／夜 16:00-翌3:59（深夜は前日の夜） */
+function slotOf(d) {
+  const h = d.getHours();
+  if (h < 4) { const p = addDays(d, -1); return { day: p, name: '夜', end: new Date(d.getFullYear(), d.getMonth(), d.getDate(), 4) }; }
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  if (h < 11) return { day, name: '朝', end: new Date(day.getTime() + 11 * 3600e3) };
+  if (h < 16) return { day, name: '昼', end: new Date(day.getTime() + 16 * 3600e3) };
+  return { day, name: '夜', end: new Date(day.getTime() + 28 * 3600e3) };
+}
+
 function movicolStatus(c) {
   const ds = state.doses.filter((d) => d.child_id === c.id).sort((a, b) => new Date(b.at) - new Date(a.at));
   if (!ds.length) return { level: 'none', title: 'まだ記録なし', sub: '' };
   const last = new Date(ds[0].at);
   const interval = Number(c.interval_days) || 3;
-  const due = addDays(last, interval);
-  const left = diffDays(due, now());
-  const sub = `最後 ${md(last)}・${fmtG(ds[0].grams)}g`;
-  const dueS = `${md(due)}(${WD[due.getDay()]})`;
+  const slot = slotOf(new Date(last.getTime() + interval * 86400e3)); /* 前回から interval×24時間後 */
+  const left = diffDays(slot.day, now());
+  const lastSlot = slotOf(last);
+  const sub = `前回 ${md(last)}${lastSlot.name}・${fmtG(ds[0].grams)}g`;
+  const dueS = `${md(slot.day)}(${WD[slot.day.getDay()]})${slot.name}`;
+  if (now() >= slot.end) return { level: 'overdue', title: left < 0 ? `${-left}日遅れ` : `${slot.name}の分がまだ`, sub: `目安は${dueS}` };
   if (left >= 2) return { level: 'ok', title: dueS, sub };
-  if (left === 1) return { level: 'tomorrow', title: '明日の予定', sub };
-  if (left === 0) return { level: 'today', title: '今日飲ませる日', sub };
-  return { level: 'overdue', title: `${-left}日遅れ`, sub: `予定は${dueS}` };
+  if (left === 1) return { level: 'tomorrow', title: `明日の${slot.name}`, sub };
+  return { level: 'today', title: `今日の${slot.name}`, sub };
 }
 
 /* ---------- 描画 ---------- */
