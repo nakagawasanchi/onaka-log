@@ -12,6 +12,19 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
 
+/* ---------- 手描きアイコン（素のSVG） ---------- */
+const svg = (size, box, body) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`;
+const POOP_PATH = 'M12.6 2.2c.5 2 2.9 2.2 3.6 4.1.3.9.2 1.6-.1 2.2 2 .3 3.4 1.8 3.2 3.700-.1.5-.2.900-.5 1.300 1.900.6 3.200 2.100 3.200 4 0 2.600-2.400 4.300-5 4.300H7c-2.600 0-5-1.700-5-4.300 0-1.900 1.300-3.400 3.200-4-.3-.4-.4-.8-.5-1.300-.2-1.900 1.200-3.400 3.200-3.700-.3-1 0-2.200 1.100-2.900 1.400-.9 3-1.400 3.600-3.400z';
+// にっこりうんち
+const poopIcon = (size) => svg(size, 24, `<path d="${POOP_PATH}" fill="#bfe6c4" stroke="#4f8a5e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="8.8" cy="15.4" r="1.2" fill="#3f5c45"/><circle cx="15.2" cy="15.4" r="1.2" fill="#3f5c45"/><path d="M9.8 17.8q2.2 1.9 4.4 0" fill="none" stroke="#3f5c45" stroke-width="1.4" stroke-linecap="round"/><circle cx="6.3" cy="17.6" r="1.2" fill="#f7b7a8"/><circle cx="17.7" cy="17.6" r="1.2" fill="#f7b7a8"/>`);
+// カレンダーの印：トイレ＝濃い色、それ以外＝薄い色
+const poopMark = (toilet) => `<span class="dot ${toilet ? 'toilet' : ''}">${svg(13, 24, `<path d="${POOP_PATH}" fill="${toilet ? '#4f8a5e' : '#e3f1df'}" stroke="${toilet ? '#4f8a5e' : '#93b89a'}" stroke-width="2" stroke-linejoin="round"/>`)}</span>`;
+// モビコール（コップと薬の粒）
+const doseIcon = (size) => svg(size, 24, `<path d="M5 6.500h14l-1.600 13.200a2 2 0 0 1-2 1.800H8.600a2 2 0 0 1-2-1.800z" fill="#fff" stroke="#6d5aa8" stroke-width="1.6" stroke-linejoin="round"/><path d="M6.200 12q2.900-1.600 5.800 0t5.800 0l-.9 7.500a1 1 0 0 1-1 .9H8.100a1 1 0 0 1-1-.9z" fill="#c9bcef"/><circle cx="10" cy="3.200" r="1.2" fill="#8b79c4"/><circle cx="14.200" cy="2.600" r="1" fill="#8b79c4"/>`);
+// トイレ
+const toiletIcon = (size) => svg(size, 24, `<rect x="4" y="2.500" width="6" height="10" rx="2" fill="#dcecf8" stroke="#4f7393" stroke-width="1.5"/><path d="M4.500 11.500h16c0 4-2.600 6.300-5.500 7l.8 3H7.500l.3-3.800c-2-1.300-3.300-3.4-3.3-6.200z" fill="#fff" stroke="#4f7393" stroke-width="1.5" stroke-linejoin="round"/>`);
+const alertIcon = (size) => svg(size, 24, `<path d="M10.3 3.8a2 2 0 0 1 3.4 0l8 13.700a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z" fill="#e0503f" stroke="#a83428" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 9v4.500" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17" r="1.3" fill="#fff"/>`);
+
 /* ---------- 日付ユーティリティ（?today=YYYY-MM-DD で今日を差し替え可：動作確認用） ---------- */
 const TODAY_OVERRIDE = new URLSearchParams(location.search).get('today');
 function now() {
@@ -83,7 +96,7 @@ function render() {
 
 function renderTabs() {
   $('#tabs').innerHTML = state.children
-    .map((c) => `<button class="tab ${c.id === child().id ? 'on' : ''}" role="tab" data-id="${esc(c.id)}">${esc(c.name)}</button>`)
+    .map((c) => `<button class="tab ${c.id === child().id ? 'on' : ''}" role="tab" data-id="${esc(c.id)}" style="--c:${esc(c.color || '#3f9b8c')}">${esc(c.name)}</button>`)
     .join('');
 }
 
@@ -91,7 +104,7 @@ function renderBanner(c) {
   const w = $('#banner-wrap');
   if (!truthy(c.movicol)) { w.innerHTML = ''; return; }
   const s = movicolStatus(c);
-  w.innerHTML = `<div class="banner ${s.level}" data-level="${s.level}"><div class="t">${esc(s.title)}</div>${s.sub ? `<div class="s">${esc(s.sub)}</div>` : ''}</div>`;
+  w.innerHTML = `<div class="banner ${s.level}" data-level="${s.level}"><span class="b-ic">${s.level === 'overdue' ? alertIcon(26) : doseIcon(26)}</span><div><div class="t">${esc(s.title)}</div>${s.sub ? `<div class="s">${esc(s.sub)}</div>` : ''}</div></div>`;
 }
 
 function calendarHtml() {
@@ -109,15 +122,15 @@ function calendarHtml() {
     if (i >= 35 && d.getMonth() !== m.getMonth()) break;
     const k = dayKey(d);
     const ps = (poopBy[k] || []).slice().sort((a, b) => new Date(a.at) - new Date(b.at));
-    let dots = ps.slice(0, 6).map((p) => `<span class="dot ${truthy(p.toilet) ? 'toilet' : ''}"></span>`).join('');
+    let dots = ps.slice(0, 6).map((p) => poopMark(truthy(p.toilet))).join('');
     if (ps.length > 6) dots += `<span class="more">+${ps.length - 6}</span>`;
-    const dose = showDose && doseBy[k] ? '<span class="mv">モ</span>' : '';
+    const dose = showDose && doseBy[k] ? `<span class="mv" role="img" aria-label="モビコール">${doseIcon(13)}</span>` : '';
     cells += `<button class="cell ${d.getMonth() !== m.getMonth() ? 'out' : ''} ${k === todayK ? 'today' : ''} ${k === state.selDay ? 'sel' : ''}" data-day="${k}" data-count="${ps.length}">
       <span class="d">${d.getDate()}</span><span class="dots">${dots}</span>${dose}</button>`;
   }
-  const legend = `<div class="legend"><span><span class="dot toilet"></span>トイレでできた</span><span><span class="dot"></span>それ以外</span>${showDose ? '<span><span class="mv">モ</span> モビコール</span>' : ''}</div>`;
-  return `<div class="cal-head"><button data-nav="-1" aria-label="前の月">‹</button><div class="ttl">${m.getFullYear()}年${m.getMonth() + 1}月</div><button data-nav="1" aria-label="次の月">›</button></div>
-    <div class="dow">${WD.map((w) => `<div>${w}</div>`).join('')}</div><div class="grid">${cells}</div>${legend}${dayListHtml(poopBy, doseBy)}`;
+  const legend = `<div class="legend"><span>${poopMark(true)}トイレでできた</span><span>${poopMark(false)}それ以外</span>${showDose ? `<span><span class="mv">${doseIcon(13)}</span>モビコール</span>` : ''}</div>`;
+  return `<div class="cal-card"><div class="cal-head"><button data-nav="-1" aria-label="前の月">‹</button><div class="ttl">${m.getFullYear()}年${m.getMonth() + 1}月</div><button data-nav="1" aria-label="次の月">›</button></div>
+    <div class="dow">${WD.map((w) => `<div>${w}</div>`).join('')}</div><div class="grid">${cells}</div>${legend}</div>${dayListHtml(poopBy, doseBy)}`;
 }
 
 function dayListHtml(poopBy, doseBy) {
@@ -130,12 +143,12 @@ function dayListHtml(poopBy, doseBy) {
   const rows = items.map((it) => {
     if (it.kind === 'poop') {
       const p = it.r;
-      return `<button class="rec" data-edit="poops" data-id="${esc(p.id)}"><span class="tm">${hhmm(it.t)}</span><span><div class="kind">うんち</div><div class="detail">${HARDNESS[p.hardness - 1] || ''}・${AMOUNT[p.amount - 1] || ''}${p.by ? '・' + esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</div></span>${truthy(p.toilet) ? '<span class="badge">トイレ</span>' : ''}</button>`;
+      return `<button class="rec poop" data-edit="poops" data-id="${esc(p.id)}"><span class="r-ic">${poopIcon(28)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">うんち</span><span class="detail">${HARDNESS[p.hardness - 1] || ''}・${AMOUNT[p.amount - 1] || ''}${p.by ? '・' + esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span>${truthy(p.toilet) ? `<span class="badge">${toiletIcon(16)}トイレ</span>` : ''}</button>`;
     }
     const p = it.r;
-    return `<button class="rec" data-edit="doses" data-id="${esc(p.id)}"><span class="tm">${hhmm(it.t)}</span><span><div class="kind">モビコール</div><div class="detail">${p.by ? esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</div></span><span class="badge mv">${fmtG(p.grams)}g</span></button>`;
+    return `<button class="rec dose" data-edit="doses" data-id="${esc(p.id)}"><span class="r-ic">${doseIcon(28)}</span><span class="tm">${hhmm(it.t)}</span><span class="body"><span class="kind">モビコール</span><span class="detail">${p.by ? esc(p.by) : ''}${p.memo ? '・' + esc(p.memo) : ''}</span></span><span class="badge mv">${fmtG(p.grams)}g</span></button>`;
   }).join('');
-  return `<div class="day-title">${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})の記録</div>${rows || '<div class="empty">この日の記録はありません</div>'}`;
+  return `<div class="day-title">${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})の記録</div>${rows || `<div class="empty">${toiletIcon(22)}この日の記録はありません</div>`}`;
 }
 
 /* ---------- レポート ---------- */
@@ -162,18 +175,18 @@ function barChart(periods, getVal, getSub, color, unit, subColor) {
   const max = Math.max(1, ...periods.map(getVal));
   const bw = (W - padL - padR) / periods.length;
   let s = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img">`;
-  s += `<line x1="${padL}" x2="${W - padR}" y1="${H - bot}" y2="${H - bot}" stroke="#e5e5ea"/>`;
+  s += `<line x1="${padL}" x2="${W - padR}" y1="${H - bot}" y2="${H - bot}" stroke="#eadbcd" stroke-width="2" stroke-linecap="round"/>`;
   periods.forEach((p, i) => {
     const v = getVal(p), x = padL + i * bw + bw * 0.18, w = bw * 0.64;
     const h = (v / max) * (H - top - bot);
     const y = H - bot - h;
-    s += `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(h, 0)}" rx="4" fill="${color}" opacity="${subColor ? 0.28 : 1}"/>`;
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(h, 0)}" rx="${Math.min(9, h / 2)}" fill="${color}"/>`;
     if (getSub) {
       const hs = (getSub(p) / max) * (H - top - bot);
-      s += `<rect x="${x}" y="${H - bot - hs}" width="${w}" height="${Math.max(hs, 0)}" rx="4" fill="${subColor}"/>`;
+      s += `<rect x="${x}" y="${H - bot - hs}" width="${w}" height="${Math.max(hs, 0)}" rx="${Math.min(9, hs / 2)}" fill="${subColor}"/>`;
     }
-    s += `<text x="${x + w / 2}" y="${y - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d1d1f">${unit === 'g' ? fmtG(v) : v}</text>`;
-    s += `<text x="${x + w / 2}" y="${H - 9}" text-anchor="middle" font-size="10" fill="#6e6e73">${p.label}</text>`;
+    s += `<text x="${x + w / 2}" y="${y - 5}" text-anchor="middle" font-size="11" font-weight="700" fill="#5a4a42">${unit === 'g' ? fmtG(v) : v}</text>`;
+    s += `<text x="${x + w / 2}" y="${H - 9}" text-anchor="middle" font-size="10" fill="#7d6a60">${p.label}</text>`;
   });
   return s + '</svg>';
 }
@@ -183,15 +196,14 @@ function reportHtml() {
   const cur = periods[5];
   const c = child();
   const hasDose = truthy(c.movicol);
-  const accent = c.color || '#3f9b8c';
   let html = `<div class="card"><h3>直近14日</h3><div class="stats" id="stats">
     <div class="stat"><div class="v" data-k="poops">${cur.poops}<small>回</small></div><div class="l">うんち</div></div>
     <div class="stat"><div class="v" data-k="toilet">${cur.toilet}<small>回</small></div><div class="l">トイレでできた</div></div>`;
-  if (hasDose) html += `<div class="stat"><div class="v" data-k="grams">${fmtG(cur.grams)}<small>g</small></div><div class="l">モビコール総量</div></div>
-    <div class="stat"><div class="v" data-k="doses">${cur.doses}<small>回</small></div><div class="l">モビコール回数</div></div>`;
+  if (hasDose) html += `<div class="stat dose"><div class="v" data-k="grams">${fmtG(cur.grams)}<small>g</small></div><div class="l">モビコール総量</div></div>
+    <div class="stat dose"><div class="v" data-k="doses">${cur.doses}<small>回</small></div><div class="l">モビコール回数</div></div>`;
   html += `</div></div>`;
-  html += `<div class="card"><h3>うんち回数（2週間ごと・濃い色＝トイレ）</h3>${barChart(periods, (p) => p.poops, (p) => p.toilet, accent, '', accent)}</div>`;
-  if (hasDose) html += `<div class="card"><h3>モビコール総量（g・2週間ごと）</h3>${barChart(periods, (p) => p.grams, null, '#7a6cd8', 'g', null)}</div>`;
+  html += `<div class="card"><h3>うんち回数（2週間ごと・濃い色＝トイレ）</h3>${barChart(periods, (p) => p.poops, (p) => p.toilet, '#cdebcf', '', '#6fae7d')}</div>`;
+  if (hasDose) html += `<div class="card"><h3>モビコール総量（g・2週間ごと）</h3>${barChart(periods, (p) => p.grams, null, '#bcaeea', 'g', null)}</div>`;
   html += `<div class="note" style="margin:10px 2px">横軸は各2週間の開始日。右端が直近14日です。</div>`;
   return html;
 }
@@ -212,11 +224,11 @@ function openPoopSheet(rec) {
     ? { ...rec, toilet: truthy(rec.toilet) }
     : { id: uuid(), child_id: child().id, at: now().toISOString(), hardness: 3, amount: 2, toilet: false, memo: '' };
   const paint = () => {
-    openSheet('poop', `<h2>${editing ? 'うんちを編集' : 'うんちを記録'}</h2>
+    openSheet('poop', `<h2>${poopIcon(30)}${editing ? 'うんちを編集' : 'うんちを記録'}</h2>
       <div class="field"><label for="f-at">日時</label><input id="f-at" type="datetime-local" value="${toInput(new Date(f.at))}"></div>
       <div class="field"><div class="lbl">かたさ</div>${segHtml('hardness', HARDNESS, f.hardness)}</div>
       <div class="field"><div class="lbl">量</div>${segHtml('amount', AMOUNT, f.amount)}</div>
-      <div class="field"><button type="button" class="toggle ${f.toilet ? 'on' : ''}" id="f-toilet"><span>トイレでできた</span><span class="sw"></span></button></div>
+      <div class="field"><button type="button" class="toggle ${f.toilet ? 'on' : ''}" id="f-toilet"><span class="lb">${toiletIcon(26)}トイレでできた</span><span class="sw"></span></button></div>
       <div class="field"><label for="f-memo">メモ</label><input id="f-memo" type="text" value="${esc(f.memo)}" placeholder="任意"></div>
       <div class="btn-row">${editing ? '<button type="button" class="ghost danger" id="f-del">削除</button>' : ''}<button type="button" class="primary" id="f-save">${editing ? '更新する' : '記録する'}</button></div>`);
     bindCommon(f, paint);
@@ -244,7 +256,7 @@ function openDoseSheet(rec) {
     : { id: uuid(), child_id: c.id, at: now().toISOString(), grams: Number(c.default_g) || 3, memo: '' };
   f.grams = Number(f.grams);
   const paint = () => {
-    openSheet('dose', `<h2>${editing ? 'モビコールを編集' : 'モビコールを記録'}</h2>
+    openSheet('dose', `<h2>${doseIcon(30)}${editing ? 'モビコールを編集' : 'モビコールを記録'}</h2>
       <div class="field"><label for="f-at">日時</label><input id="f-at" type="datetime-local" value="${toInput(new Date(f.at))}"></div>
       <div class="field"><div class="lbl">量</div><div class="stepper"><button type="button" id="g-minus" aria-label="減らす">−</button><div class="val" id="g-val">${fmtG(f.grams)}<small>g</small></div><button type="button" id="g-plus" aria-label="増やす">＋</button></div></div>
       <div class="field"><label for="f-memo">メモ</label><input id="f-memo" type="text" value="${esc(f.memo)}" placeholder="任意"></div>
