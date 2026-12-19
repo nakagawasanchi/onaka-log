@@ -235,6 +235,14 @@ function reportHtml() {
 /* ---------- ボトムシート ---------- */
 function closeSheet() { $('#sheet-root').innerHTML = ''; }
 function openSheet(cls, inner) {
+  /* 同じ画面が開いていれば中身だけ差し替える（下から出る動きを繰り返さない） */
+  const cur = document.querySelector('#sheet-root .sheet');
+  if (cur && cur.className === `sheet ${cls}`) {
+    const y = cur.scrollTop;
+    cur.innerHTML = `<div class="grab"></div>${inner}`;
+    cur.scrollTop = y;
+    return;
+  }
   $('#sheet-root').innerHTML = `<div class="backdrop" data-close="1"></div><div class="sheet ${cls}" role="dialog"><div class="grab"></div>${inner}</div>`;
 }
 
