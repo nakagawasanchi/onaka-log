@@ -382,6 +382,20 @@ async function mutate(action, table, rec) {
   }
 }
 
+/* ---------- iOSウィジェットから記録画面を開く ---------- */
+// アプリ版が window.onakaOpen('poop'|'dose', childId) を呼ぶ。読み込み前なら読み込み後に開く
+let pendingOpen = null;
+function flushOpen() {
+  if (!pendingOpen || !state.loaded) return;
+  const { kind, childId } = pendingOpen;
+  pendingOpen = null;
+  if (childId && state.children.find((c) => c.id === childId) && state.childId !== childId) {
+    state.childId = childId; localStorage.setItem(CHILD_KEY, childId); render();
+  }
+  if (kind === 'dose' && child() && truthy(child().movicol)) openDoseSheet(); else openPoopSheet();
+}
+window.onakaOpen = (kind, childId) => { pendingOpen = { kind, childId }; if (state.by) flushOpen(); };
+
 /* ---------- 読み込み・イベント ---------- */
 async function reload(first) {
   try {
@@ -393,6 +407,7 @@ async function reload(first) {
     state.loaded = true;
     render();
     if (first && !state.by) openSettings(true);
+    else flushOpen();
   } catch (e) {
     console.error(e);
     if (first) $('#main').innerHTML = '<div class="loading">読み込めませんでした。電波のよい所でもう一度開いてください。</div>';
